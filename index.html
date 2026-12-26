@@ -943,5 +943,152 @@ async function avyraCurrentUser() {
 }
 
 </script>
+
+<style>
+#avyra-auth-page {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:99999;
+  overflow:auto;
+  background:linear-gradient(145deg,#fff,#f4efff);
+  padding:35px 18px;
+  font-family:Arial,sans-serif;
+}
+#avyra-auth-page .auth-card {
+  max-width:410px;
+  margin:35px auto;
+  padding:28px;
+  border-radius:25px;
+  background:white;
+  box-shadow:0 12px 45px #7552a522;
+  text-align:center;
+}
+#avyra-auth-page h2 {
+  color:#6741b8;
+  margin-bottom:8px;
+}
+#avyra-auth-page input {
+  width:100%;
+  box-sizing:border-box;
+  padding:14px;
+  margin:8px 0;
+  border:1px solid #e3d9f5;
+  border-radius:12px;
+  font-size:15px;
+}
+#avyra-auth-page button {
+  border:0;
+  border-radius:12px;
+  padding:13px;
+  margin-top:10px;
+  cursor:pointer;
+  font-weight:bold;
+}
+.auth-main {
+  width:100%;
+  color:white;
+  background:linear-gradient(90deg,#7650d5,#3987e8);
+}
+.auth-switch {
+  background:#f0eaff;
+  color:#6741b8;
+  width:48%;
+}
+#avyra-auth-message {
+  color:#6741b8;
+  font-size:13px;
+  margin-top:12px;
+}
+</style>
+
+<div id="avyra-auth-page">
+  <div class="auth-card">
+    <h1 style="color:#7650d5">AVYRA</h1>
+    <h2 id="auth-title">Welcome Back</h2>
+    <p id="auth-description">Sign in to your AVYRA account</p>
+
+    <div id="auth-register-fields" style="display:none">
+      <input id="auth-display-name" placeholder="Display name">
+      <input id="auth-username" placeholder="Username">
+    </div>
+
+    <input id="auth-email" type="email" placeholder="Email address">
+    <input id="auth-password" type="password" placeholder="Password">
+
+    <button class="auth-main" id="auth-submit" onclick="avyraSubmit()">Sign In</button>
+
+    <div>
+      <button class="auth-switch" onclick="avyraSetMode('login')">Sign In</button>
+      <button class="auth-switch" onclick="avyraSetMode('register')">Sign Up</button>
+    </div>
+
+    <button onclick="avyraCloseAuth()" style="background:transparent;color:#777">Back to Home</button>
+    <div id="avyra-auth-message"></div>
+  </div>
+</div>
+
+<script>
+let avyraAuthMode = "login";
+
+function avyraSetMode(mode) {
+  avyraAuthMode = mode;
+  const registering = mode === "register";
+  document.getElementById("auth-title").textContent =
+    registering ? "Create Your Account" : "Welcome Back";
+  document.getElementById("auth-description").textContent =
+    registering ? "Join the AVYRA community" : "Sign in to your account";
+  document.getElementById("auth-register-fields").style.display =
+    registering ? "block" : "none";
+  document.getElementById("auth-submit").textContent =
+    registering ? "Create Account" : "Sign In";
+  document.getElementById("avyra-auth-message").textContent = "";
+}
+
+function avyraOpenAuth(mode="login") {
+  avyraSetMode(mode);
+  document.getElementById("avyra-auth-page").style.display = "block";
+}
+
+function avyraCloseAuth() {
+  document.getElementById("avyra-auth-page").style.display = "none";
+}
+
+async function avyraSubmit() {
+  const email = document.getElementById("auth-email").value.trim();
+  const password = document.getElementById("auth-password").value;
+  const message = document.getElementById("avyra-auth-message");
+  message.textContent = "Please wait...";
+
+  try {
+    if (!email || !password) {
+      message.textContent = "Enter your email and password.";
+      return;
+    }
+
+    if (avyraAuthMode === "register") {
+      const username = document.getElementById("auth-username").value.trim();
+      const displayName = document.getElementById("auth-display-name").value.trim();
+
+      if (!username || !displayName) {
+        message.textContent = "Complete your profile information.";
+        return;
+      }
+
+      await avyraRegister(email, password, username, displayName);
+    } else {
+      await avyraLogin(email, password);
+    }
+
+    const user = await avyraCurrentUser();
+    if (user) {
+      message.textContent = "Successfully connected to AVYRA!";
+      setTimeout(avyraCloseAuth, 1200);
+    }
+  } catch (error) {
+    message.textContent = error.message || "Something went wrong.";
+  }
+}
+</script>
 </body>
 </html>
