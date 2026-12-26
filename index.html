@@ -393,5 +393,292 @@ function changeLanguage(value){
 }
 renderPosts();
 </script>
+
+<!-- AVYRA EXTRA FEATURES -->
+<style>
+.extra-card{background:white;border:1px solid #eee8f5;border-radius:16px;padding:16px;margin:12px 0}
+.extra-card h3{color:#8054c7;margin-top:0}
+.extra-btn{border:0;border-radius:20px;padding:10px 15px;background:#8054c7;color:white;margin:4px}
+.extra-btn.light{background:#f3edf9;color:#8054c7}
+.extra-input{width:100%;padding:12px;border:1px solid #e8e1ef;border-radius:12px;margin:7px 0}
+.extra-item{padding:12px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.extra-muted{font-size:12px;color:#999}
+</style>
+
+<section id="account-center" class="page">
+ <h2 class="section-title">Account Center</h2>
+ <div class="extra-card">
+  <h3>👤 Your accounts</h3>
+  <p id="extra-account-name">Your AVYRA account</p>
+  <button class="extra-btn" onclick="extraEditAccount()">Edit account</button>
+  <button class="extra-btn light" onclick="extraAddAccount()">Add another account</button>
+  <div id="extra-accounts"></div>
+ </div>
+ <div class="extra-card">
+  <h3>Account information</h3>
+  <div class="extra-item">Username <b id="extra-username">@yourusername</b></div>
+  <div class="extra-item">Account type <b>Personal</b></div>
+  <div class="extra-item">Profile visibility <b>Public</b></div>
+ </div>
+ <div class="extra-card">
+  <h3>Account safety</h3>
+  <button class="extra-btn light" onclick="openPage('extra-privacy')">Privacy controls</button>
+  <button class="extra-btn light" onclick="openPage('extra-security')">Security & devices</button>
+ </div>
+</section>
+
+<section id="extra-friends" class="page">
+ <h2 class="section-title">Friends & People</h2>
+ <div class="extra-card">
+  <h3>Find people</h3>
+  <input class="extra-input" id="extra-friend-search" placeholder="Search username or AVYRA ID">
+  <button class="extra-btn" onclick="extraSearchFriend()">Search</button>
+  <div id="extra-friend-result"></div>
+ </div>
+ <div class="extra-card">
+  <h3>Friend requests</h3>
+  <div id="extra-requests" class="extra-muted">No new requests.</div>
+ </div>
+ <div class="extra-card">
+  <h3>Suggested people</h3>
+  <div class="extra-item">Alex Morgan <button class="extra-btn" onclick="extraRequest('Alex Morgan')">Follow</button></div>
+  <div class="extra-item">Mia Rose <button class="extra-btn" onclick="extraRequest('Mia Rose')">Follow</button></div>
+  <div class="extra-item">Daniel Smith <button class="extra-btn" onclick="extraRequest('Daniel Smith')">Follow</button></div>
+ </div>
+</section>
+
+<section id="extra-groups" class="page">
+ <h2 class="section-title">Your Groups</h2>
+ <div class="extra-card">
+  <h3>Create a group</h3>
+  <input class="extra-input" id="extra-group-name" placeholder="Group name">
+  <button class="extra-btn" onclick="extraCreateGroup()">Create group</button>
+  <p class="extra-muted">Group creation will be connected to the AVYRA server for real invitations and messaging.</p>
+ </div>
+ <div class="extra-card">
+  <h3>My groups</h3>
+  <div id="extra-group-list" class="extra-muted">No groups yet.</div>
+ </div>
+</section>
+
+<section id="extra-channels" class="page">
+ <h2 class="section-title">Channels</h2>
+ <div class="extra-card">
+  <h3>Create a channel</h3>
+  <input class="extra-input" id="extra-channel-name" placeholder="Channel name">
+  <textarea class="extra-input" id="extra-channel-description" placeholder="Channel description"></textarea>
+  <select class="extra-input" id="extra-channel-type">
+   <option value="Public">Public channel</option>
+   <option value="Private">Private channel</option>
+  </select>
+  <button class="extra-btn" onclick="extraCreateChannel()">Create channel</button>
+ </div>
+ <div class="extra-card">
+  <h3>Your channels</h3>
+  <div id="extra-channel-list" class="extra-muted">No channels yet.</div>
+ </div>
+</section>
+
+<section id="extra-saved" class="page">
+ <h2 class="section-title">Saved Messages</h2>
+ <div class="extra-card">
+  <h3>Private cloud locker</h3>
+  <textarea class="extra-input" id="extra-save-text" placeholder="Save a message, note or link..."></textarea>
+  <button class="extra-btn" onclick="extraSaveMessage()">Save message</button>
+  <div id="extra-saved-list"></div>
+  <p class="extra-muted">Currently stored on this device. Cloud synchronization will be added with the backend.</p>
+ </div>
+</section>
+
+<section id="extra-privacy" class="page">
+ <h2 class="section-title">Privacy Controls</h2>
+ <div class="extra-card">
+  <label><input type="checkbox" id="extra-private"> Private account</label>
+  <hr>
+  <label><input type="checkbox" id="extra-online" checked> Show online status</label>
+  <hr>
+  <label><input type="checkbox" id="extra-strangers"> Allow messages from people you don't follow</label>
+  <hr>
+  <label><input type="checkbox" id="extra-activity" checked> Show activity status</label>
+  <hr>
+  <button class="extra-btn" onclick="extraSavePrivacy()">Save privacy settings</button>
+ </div>
+ <div class="extra-card">
+  <h3>Blocked accounts</h3>
+  <p class="extra-muted">Blocked users will appear here after server integration.</p>
+  <button class="extra-btn light" onclick="showNotice('Blocked accounts','Blocking and reporting will be connected to the server.')">Manage blocked users</button>
+ </div>
+</section>
+
+<section id="extra-security" class="page">
+ <h2 class="section-title">Security & Devices</h2>
+ <div class="extra-card">
+  <h3>Login protection</h3>
+  <label><input type="checkbox" id="extra-2fa"> Two-step verification</label>
+  <p class="extra-muted">SMS verification and secure recovery will be activated through the authentication service.</p>
+  <button class="extra-btn" onclick="showNotice('Two-step verification','This setting is a demo until SMS authentication is connected.')">Set up verification</button>
+ </div>
+ <div class="extra-card">
+  <h3>Signed-in devices</h3>
+  <div class="extra-item">This device <span class="extra-muted">Current session</span></div>
+  <button class="extra-btn light" onclick="showNotice('Devices','Real device management requires server-side login sessions.')">Manage devices</button>
+ </div>
+ <div class="extra-card">
+  <h3>Account recovery</h3>
+  <button class="extra-btn" onclick="showNotice('Recover account','Account recovery will use your verified phone number and SMS.')">Recovery options</button>
+ </div>
+</section>
+
+<script>
+/* AVYRA EXTRA FEATURES */
+const extraGet=(key,def=[])=>{
+ try{return JSON.parse(localStorage.getItem('avyra_'+key))??def}catch(e){return def}
+};
+const extraPut=(key,value)=>localStorage.setItem('avyra_'+key,JSON.stringify(value));
+
+pages.push(
+ 'account-center','extra-friends','extra-groups','extra-channels',
+ 'extra-saved','extra-privacy','extra-security'
+);
+
+function extraAddAccount(){
+ let name=prompt('Enter a name for your second account:');
+ if(!name)return;
+ let accounts=extraGet('accounts',[]);
+ accounts.push({name:name,created:new Date().toISOString()});
+ extraPut('accounts',accounts);
+ extraRenderAccounts();
+ showNotice('Account added','A local demo account profile was created. Separate real accounts need authentication.');
+}
+function extraEditAccount(){
+ let name=prompt('Enter your display name:');
+ if(!name)return;
+ document.getElementById('profile-name').textContent=name;
+ document.getElementById('extra-account-name').textContent=name;
+}
+function extraRenderAccounts(){
+ let box=document.getElementById('extra-accounts');
+ box.innerHTML='';
+ extraGet('accounts',[]).forEach(a=>{
+  let d=document.createElement('div');d.className='extra-item';
+  d.textContent=a.name+' — Demo account';box.append(d);
+ });
+}
+function extraRequest(name){
+ let requests=extraGet('requests',[]);
+ if(requests.includes(name)){showNotice('Already requested','You already sent a request to this demo user.');return}
+ requests.push(name);extraPut('requests',requests);
+ showNotice('Request sent','A demo follow request was created for '+name+'.');
+}
+function extraSearchFriend(){
+ let q=document.getElementById('extra-friend-search').value.trim();
+ let box=document.getElementById('extra-friend-result');
+ box.textContent=q?'Search for "'+q+'" requires the real AVYRA user database.':'Enter a username or ID first.';
+}
+function extraCreateGroup(){
+ let name=document.getElementById('extra-group-name').value.trim();
+ if(!name)return showNotice('Group','Enter a group name first.');
+ let groups=extraGet('groups',[]);
+ groups.push(name);extraPut('groups',groups);
+ document.getElementById('extra-group-name').value='';
+ extraRenderGroups();
+}
+function extraRenderGroups(){
+ let box=document.getElementById('extra-group-list');box.innerHTML='';
+ extraGet('groups',[]).forEach(name=>{
+  let d=document.createElement('div');d.className='extra-item';
+  d.textContent='👥 '+name;box.append(d);
+ });
+ if(!box.children.length)box.textContent='No groups yet.';
+}
+function extraCreateChannel(){
+ let name=document.getElementById('extra-channel-name').value.trim();
+ let description=document.getElementById('extra-channel-description').value.trim();
+ let type=document.getElementById('extra-channel-type').value;
+ if(!name)return showNotice('Channel','Enter a channel name first.');
+ let channels=extraGet('channels',[]);
+ channels.push({name,description,type});
+ extraPut('channels',channels);
+ document.getElementById('extra-channel-name').value='';
+ document.getElementById('extra-channel-description').value='';
+ extraRenderChannels();
+}
+function extraRenderChannels(){
+ let box=document.getElementById('extra-channel-list');box.innerHTML='';
+ extraGet('channels',[]).forEach(c=>{
+  let d=document.createElement('div');d.className='extra-item';
+  d.textContent='📢 '+c.name+' · '+c.type;box.append(d);
+ });
+ if(!box.children.length)box.textContent='No channels yet.';
+}
+function extraSaveMessage(){
+ let input=document.getElementById('extra-save-text');
+ let value=input.value.trim();if(!value)return;
+ let saved=extraGet('saved',[]);
+ saved.unshift({text:value,date:new Date().toLocaleString()});
+ extraPut('saved',saved);input.value='';extraRenderSaved();
+}
+function extraRenderSaved(){
+ let box=document.getElementById('extra-saved-list');box.innerHTML='';
+ extraGet('saved',[]).forEach(item=>{
+  let d=document.createElement('div');d.className='extra-item';
+  let t=document.createElement('span');t.textContent=item.text;
+  let date=document.createElement('small');date.className='extra-muted';date.textContent=item.date;
+  d.append(t,date);box.append(d);
+ });
+}
+function extraSavePrivacy(){
+ let settings={
+  private:document.getElementById('extra-private').checked,
+  online:document.getElementById('extra-online').checked,
+  strangers:document.getElementById('extra-strangers').checked,
+  activity:document.getElementById('extra-activity').checked
+ };
+ extraPut('privacy',settings);
+ showNotice('Privacy saved','Your demo privacy preferences were saved on this device.');
+}
+function extraLoadPrivacy(){
+ let p=extraGet('privacy',{});
+ for(let [key,id] of Object.entries({
+  private:'extra-private',online:'extra-online',
+  strangers:'extra-strangers',activity:'extra-activity'
+ })){
+  if(p[key]!==undefined)document.getElementById(id).checked=p[key];
+ }
+}
+function extraInstallShortcuts(){
+ const shortcuts=[
+  ['account-center','👤 Account Center'],
+  ['extra-friends','🤝 Find Friends'],
+  ['extra-groups','👥 Groups'],
+  ['extra-channels','📢 Channels'],
+  ['extra-saved','🔖 Saved Messages'],
+  ['extra-privacy','🔒 Privacy'],
+  ['extra-security','🛡 Security']
+ ];
+ const targets=[
+  ['profile','Account Center'],
+  ['messages','Messenger']
+ ];
+ targets.forEach(([id,title])=>{
+  let page=document.getElementById(id);
+  if(!page)return;
+  let card=document.createElement('div');card.className='extra-card';
+  let h=document.createElement('h3');h.textContent=title+' shortcuts';card.append(h);
+  shortcuts.forEach(([target,label])=>{
+   let b=document.createElement('button');b.className='extra-btn light';
+   b.textContent=label;b.onclick=()=>openPage(target);card.append(b);
+  });
+  page.append(card);
+ });
+}
+extraRenderAccounts();
+extraRenderGroups();
+extraRenderChannels();
+extraRenderSaved();
+extraLoadPrivacy();
+extraInstallShortcuts();
+</script>
+<!-- END AVYRA EXTRA FEATURES -->
 </body>
 </html>
