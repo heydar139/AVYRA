@@ -883,5 +883,65 @@ addMessengerTools();
 drawMessages();
 </script>
 <!-- END AVYRA ADVANCED MESSENGER -->
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const AVYRA_SUPABASE_URL = "https://ggumjmlrbqfjlektsbfc.supabase.co";
+const AVYRA_SUPABASE_KEY = "sb_publishable_iV0ZXq72RNgBXnwh9ua0ag_S5G934bY";
+
+const avyraDB = window.supabase.createClient(
+  AVYRA_SUPABASE_URL,
+  AVYRA_SUPABASE_KEY
+);
+
+async function avyraRegister(email, password, username, displayName) {
+  const { data, error } = await avyraDB.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        username,
+        display_name: displayName
+      }
+    }
+  });
+
+  if (error) {
+    alert("Registration error: " + error.message);
+    return;
+  }
+
+  alert("Welcome to AVYRA! Your account has been created.");
+  return data;
+}
+
+async function avyraLogin(email, password) {
+  const { data, error } = await avyraDB.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    alert("Login error: " + error.message);
+    return;
+  }
+
+  alert("Welcome back to AVYRA!");
+  return data;
+}
+
+async function avyraLogout() {
+  const { error } = await avyraDB.auth.signOut();
+  if (error) alert(error.message);
+  else alert("You have logged out.");
+}
+
+async function avyraCurrentUser() {
+  const { data } = await avyraDB.auth.getUser();
+  return data.user;
+}
+
+</script>
 </body>
 </html>
