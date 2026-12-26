@@ -680,5 +680,208 @@ extraLoadPrivacy();
 extraInstallShortcuts();
 </script>
 <!-- END AVYRA EXTRA FEATURES -->
+
+<!-- AVYRA ADVANCED MESSENGER -->
+<style>
+.msg-tools{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.msg-tools button{border:1px solid #eee2f5;background:#faf7ff;color:#8054c7;border-radius:18px;padding:8px 12px}
+.msg-entry{padding:10px;border-radius:15px;background:#f8f5fb;margin:10px 0}
+.msg-entry.mine{background:#eee5fa;margin-left:12%}
+.msg-entry .msg-meta{font-size:11px;color:#999;margin-top:8px}
+.msg-entry .msg-buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:7px}
+.msg-entry .msg-buttons button{border:0;background:transparent;color:#8054c7}
+#msg-search{display:none}
+</style>
+
+<script>
+const msgKey='avyra_advanced_messages';
+let msgEditIndex=-1;
+
+function getMessages(){
+ try{return JSON.parse(localStorage.getItem(msgKey)||'[]')}
+ catch(e){return []}
+}
+function saveMessages(list){
+ localStorage.setItem(msgKey,JSON.stringify(list));
+}
+function drawMessages(){
+ const box=document.getElementById('chat-messages');
+ if(!box)return;
+ box.innerHTML='';
+ const list=getMessages().filter(m=>m.chat===currentChat);
+ list.forEach((m)=>{
+  const all=getMessages();
+  const index=all.indexOf(m);
+  const el=document.createElement('div');
+  el.className='msg-entry '+(m.mine?'mine':'');
+  const body=document.createElement('div');
+  body.textContent=m.deleted?'This message was deleted.':m.text;
+  el.append(body);
+  if(m.reply){
+   const reply=document.createElement('div');
+   reply.className='msg-meta';
+   reply.textContent='↪ Reply: '+m.reply;
+   el.append(reply);
+  }
+  if(m.reaction){
+   const reaction=document.createElement('div');
+   reaction.textContent=m.reaction;
+   el.append(reaction);
+  }
+  if(m.pinned){
+   const pin=document.createElement('div');
+   pin.className='msg-meta';
+   pin.textContent='📌 Pinned message';
+   el.append(pin);
+  }
+  const meta=document.createElement('div');
+  meta.className='msg-meta';
+  meta.textContent=(m.mine?'You':'Message')+' · '+m.time;
+  el.append(meta);
+  const tools=document.createElement('div');
+  tools.className='msg-buttons';
+  const actions=[
+   ['↩ Reply',()=>replyMessage(index)],
+   ['❤️ React',()=>reactMessage(index)],
+   ['📌 Pin',()=>pinMessage(index)],
+   ['✏️ Edit',()=>editMessage(index)],
+   ['🗑 Delete',()=>deleteMessage(index)]
+  ];
+  actions.forEach(([label,fn])=>{
+   const b=document.createElement('button');
+   b.textContent=label;b.onclick=fn;tools.append(b);
+  });
+  el.append(tools);box.append(el);
+ });
+ box.scrollTop=box.scrollHeight;
+}
+function sendMessage(){
+ const input=document.getElementById('chat-input');
+ const text=input.value.trim();
+ if(!text)return;
+ const list=getMessages();
+ list.push({
+  chat:currentChat,text,mine:true,
+  time:new Date().toLocaleTimeString(),
+  reply:window.avyraReply||''
+ });
+ window.avyraReply='';
+ saveMessages(list);
+ input.value='';
+ drawMessages();
+}
+function replyMessage(index){
+ const m=getMessages()[index];
+ if(!m)return;
+ window.avyraReply=m.text;
+ document.getElementById('chat-input').placeholder='Replying to: '+m.text;
+ document.getElementById('chat-input').focus();
+}
+function reactMessage(index){
+ const list=getMessages();
+ if(!list[index])return;
+ const choices=['❤️','😂','🔥','👏','😍','👍'];
+ let current=choices[(choices.indexOf(list[index].reaction)+1)%choices.length];
+ list[index].reaction=current;
+ saveMessages(list);drawMessages();
+}
+function pinMessage(index){
+ const list=getMessages();
+ if(!list[index])return;
+ list[index].pinned=!list[index].pinned;
+ saveMessages(list);drawMessages();
+}
+function editMessage(index){
+ const list=getMessages();
+ if(!list[index]||!list[index].mine||list[index].deleted)return;
+ const text=prompt('Edit your message:',list[index].text);
+ if(text===null||!text.trim())return;
+ list[index].text=text.trim();
+ list[index].edited=true;
+ saveMessages(list);drawMessages();
+}
+function deleteMessage(index){
+ const list=getMessages();
+ if(!list[index])return;
+ if(!confirm('Delete this message?'))return;
+ list[index].deleted=true;
+ saveMessages(list);drawMessages();
+}
+function searchMessages(){
+ const q=prompt('Search messages:');
+ if(!q)return;
+ const matches=getMessages().filter(m=>
+  m.chat===currentChat&&m.text.toLowerCase().includes(q.toLowerCase())
+ );
+ const box=document.getElementById('chat-messages');
+ box.innerHTML='';
+ matches.forEach(m=>{
+  const d=document.createElement('div');
+  d.className='msg-entry';
+  d.textContent=m.deleted?'Deleted message':m.text;
+  box.append(d);
+ });
+ if(!matches.length)box.textContent='No matching messages.';
+}
+function scheduleMessage(){
+ const text=document.getElementById('chat-input').value.trim();
+ if(!text)return alert('Write a message first.');
+ const when=prompt('Enter scheduled date and time:');
+ if(!when)return;
+ const list=getMessages();
+ list.push({
+  chat:currentChat,text:'[Scheduled] '+text,
+  mine:true,time:when,scheduled:true
+ });
+ saveMessages(list);
+ document.getElementById('chat-input').value='';
+ drawMessages();
+ alert('Saved as a scheduled-message demo. It will not send automatically.');
+}
+function silentMessage(){
+ const input=document.getElementById('chat-input');
+ if(!input.value.trim())return;
+ const list=getMessages();
+ list.push({
+  chat:currentChat,text:input.value.trim(),
+  mine:true,silent:true,time:'🔕 '+new Date().toLocaleTimeString()
+ });
+ saveMessages(list);
+ input.value='';drawMessages();
+}
+function addMessengerTools(){
+ const page=document.getElementById('chat');
+ if(!page||document.getElementById('advanced-msg-tools'))return;
+ const tools=document.createElement('div');
+ tools.id='advanced-msg-tools';
+ tools.className='msg-tools';
+ const actions=[
+  ['🔎 Search',searchMessages],
+  ['⏰ Schedule',scheduleMessage],
+  ['🔕 Silent',silentMessage],
+  ['📌 Pinned',()=>{
+   const pins=getMessages().filter(m=>m.chat===currentChat&&m.pinned);
+   alert(pins.length?pins.map(m=>m.text).join('\n'):'No pinned messages.');
+  }],
+  ['📎 Attach file',()=>showNotice('Attachments','File uploads need secure cloud storage.')],
+  ['🎙 Voice message',()=>showNotice('Voice message','Voice recording needs microphone access and server support.')],
+  ['📹 Video message',()=>showNotice('Video message','Video messages need media storage and server support.')]
+ ];
+ actions.forEach(([label,fn])=>{
+  const b=document.createElement('button');
+  b.textContent=label;b.onclick=fn;tools.append(b);
+ });
+ const title=page.querySelector('h2');
+ title.after(tools);
+}
+const oldOpenChat=openChat;
+openChat=function(name){
+ oldOpenChat(name);
+ drawMessages();
+};
+addMessengerTools();
+drawMessages();
+</script>
+<!-- END AVYRA ADVANCED MESSENGER -->
 </body>
 </html>
