@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AVYRA — Beyond an Ordinary Friendship</title>
+<style>
+:root{--purple:#8054c7;--pink:#e78ac5;--blue:#70a9ee;--ink:#302b3b;--muted:#9993a4;--line:#eeeaf3;--bg:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font-family:Arial,sans-serif}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+header{height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 5%;position:sticky;top:0;background:#ffffffed;z-index:5}
+.logo{font-size:26px;font-weight:900;letter-spacing:4px;color:var(--purple)}
+.header-actions{display:flex;gap:12px}
+.iconbtn{border:0;background:#f7f3fc;border-radius:50%;width:38px;height:38px;color:var(--purple);font-size:18px}
+main{max-width:1050px;margin:auto;padding:20px 15px 90px}
+.page{display:none}.page.active{display:block}
+.hero{text-align:center;padding:45px 10px 25px}
+.hero h1{font-size:55px;letter-spacing:8px;color:var(--purple);margin:10px}
+.hero p{color:var(--muted);line-height:1.7}
+.primary{border:0;border-radius:25px;padding:12px 24px;background:linear-gradient(100deg,var(--purple),var(--pink));color:white;font-weight:bold}
+.secondary{border:1px solid var(--line);border-radius:20px;padding:10px 16px;background:white;color:var(--purple)}
+.section-title{font-size:20px;margin:22px 0 14px}
+.stories{display:flex;gap:15px;overflow:auto;padding:8px 0 17px}
+.story{min-width:65px;text-align:center;font-size:12px;color:#777}
+.story img,.avatar{width:58px;height:58px;border-radius:50%;object-fit:cover;border:3px solid #d7a5e9;padding:2px}
+.post,.panel,.profile-card,.chatbox{border:1px solid var(--line);border-radius:17px;background:white;padding:15px;margin-bottom:16px}
+.post-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.post-head .avatar{width:42px;height:42px}
+.post-head small{display:block;color:var(--muted);margin-top:4px}
+.post img.post-image{width:100%;max-height:480px;object-fit:cover;border-radius:12px}
+.post-actions{display:flex;gap:18px;padding:12px 0 4px}
+.action{border:0;background:none;color:#746d7d;font-size:19px}
+.action.liked{color:#e45c91}
+.caption{line-height:1.6;margin:10px 0}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 3px calc(9px + env(safe-area-inset-bottom));z-index:10}
+.bottom-nav button{border:0;background:none;color:#8d849a;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.bottom-nav button b{font-size:21px;font-weight:normal}
+.bottom-nav button.active{color:var(--purple)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+input,textarea{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;margin:7px 0;outline-color:var(--purple)}
+textarea{resize:vertical;min-height:90px}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.profile-top{text-align:center;padding:20px}
+.big-avatar{width:95px;height:95px;border-radius:50%;object-fit:cover;border:4px solid #d7a5e9}
+.stats{display:flex;justify-content:center;gap:35px;margin:20px}
+.stats strong{display:block;font-size:20px}
+.tabs{display:flex;gap:8px;overflow:auto;margin:15px 0}
+.tabs button{white-space:nowrap}
+.chat-list{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.chat-list img{width:45px;height:45px;border-radius:50%}
+.bubble{background:#f3edf9;padding:11px 14px;border-radius:15px;margin:8px 0;max-width:85%;width:fit-content}
+.bubble.me{background:#8054c7;color:white;margin-left:auto}
+.modal{display:none;position:fixed;inset:0;background:#0006;z-index:20;align-items:center;justify-content:center;padding:15px}
+.modal.show{display:flex}
+.modal-content{background:white;border-radius:20px;padding:22px;width:min(440px,100%);max-height:85vh;overflow:auto}
+.modal-close{float:right;border:0;background:none;font-size:24px}
+.muted{color:var(--muted);font-size:13px}
+.tagline{text-align:center;color:#aaa;font-size:11px;margin:35px 0 10px}
+.feature{padding:14px 0;border-bottom:1px solid var(--line)}
+.feature strong{color:var(--purple)}
+@media(min-width:700px){main{padding-top:30px}.feed{max-width:620px;margin:auto}.hero{padding:65px}.bottom-nav{left:50%;transform:translateX(-50%);width:min(600px,100%);border:1px solid var(--line);border-radius:18px 18px 0 0}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">AVYRA</div>
+ <div class="header-actions">
+  <button class="iconbtn" onclick="openPage('notifications')">♡</button>
+  <button class="iconbtn" onclick="openPage('messages')">✉</button>
+ </div>
+</header>
+
+<main>
+<section id="home" class="page active">
+ <div class="hero">
+  <h1>AVYRA</h1>
+  <p>Your world of connection, creativity and friendship.</p>
+ </div>
+ <div class="stories" id="stories">
+  <div class="story" onclick="openPage('create')"><div class="avatar" style="display:grid;place-items:center;font-size:25px">＋</div>Your story</div>
+  <div class="story"><img src="https://i.pravatar.cc/100?img=12">Alex</div>
+  <div class="story"><img src="https://i.pravatar.cc/100?img=32">Mia</div>
+  <div class="story"><img src="https://i.pravatar.cc/100?img=44">Daniel</div>
+  <div class="story"><img src="https://i.pravatar.cc/100?img=25">Sofia</div>
+ </div>
+ <h2 class="section-title">Your feed</h2>
+ <div class="feed" id="feed">
+  <article class="post">
+   <div class="post-head"><img class="avatar" src="https://i.pravatar.cc/100?img=12"><div><b>Alex Morgan</b><small>@alexmorgan · 2h</small></div></div>
+   <p class="caption">Beautiful moments make beautiful memories. ✨</p>
+   <img class="post-image" src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=900">
+   <div class="post-actions"><button class="action" onclick="like(this)">♡</button><button class="action" onclick="comment()">◯</button><button class="action" onclick="sharePost()">↗</button></div>
+   <b class="likes">128 likes</b>
+  </article>
+  <article class="post">
+   <div class="post-head"><img class="avatar" src="https://i.pravatar.cc/100?img=32"><div><b>Mia Rose</b><small>@miarose · 5h</small></div></div>
+   <p class="caption">A little color makes everything better! 🌸</p>
+   <img class="post-image" src="https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=900">
+   <div class="post-actions"><button class="action" onclick="like(this)">♡</button><button class="action" onclick="comment()">◯</button><button class="action" onclick="sharePost()">↗</button></div>
+   <b class="likes">86 likes</b>
+  </article>
+ </div>
+</section>
+
+<section id="explore" class="page">
+ <h2 class="section-title">Explore</h2>
+ <input id="search" placeholder="Search people, hashtags and posts..." oninput="searchExplore()">
+ <div class="tabs">
+  <button class="secondary" onclick="exploreTab('For you')">For you</button>
+  <button class="secondary" onclick="exploreTab('Photos')">Photos</button>
+  <button class="secondary" onclick="exploreTab('Videos')">Videos</button>
+  <button class="secondary" onclick="exploreTab('People')">People</button>
+ </div>
+ <p id="explore-label" class="muted">Discover something new.</p>
+ <div class="grid" id="explore-grid">
+  <img src="https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=400">
+  <img src="https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=400">
+  <img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=400">
+  <img src="https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=400">
+  <img src="https://images.unsplash.com/photo-1500534623283-312aade485b7?w=400">
+  <img src="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=400">
+ </div>
+</section>
+
+<section id="create" class="page">
+ <h2 class="section-title">Create something</h2>
+ <div class="panel">
+  <h3>New post</h3>
+  <textarea id="post-text" placeholder="What's on your mind?"></textarea>
+  <input id="post-image" placeholder="Image URL (optional)">
+  <button class="primary" onclick="publishPost()">Publish post</button>
+ </div>
+ <div class="panel">
+  <h3>Create a story</h3>
+  <input id="story-text" placeholder="Write your story...">
+  <button class="primary" onclick="publishStory()">Share story</button>
+ </div>
+ <div class="panel">
+  <h3>Save as draft</h3>
+  <button class="secondary" onclick="saveDraft()">Save draft</button>
+ </div>
+</section>
+
+<section id="messages" class="page">
+ <h2 class="section-title">Messages</h2>
+ <input placeholder="Search conversations">
+ <div class="chat-list" onclick="openChat('Alex Morgan')"><img src="https://i.pravatar.cc/100?img=12"><div><b>Alex Morgan</b><div class="muted">Hey! How are you?</div></div></div>
+ <div class="chat-list" onclick="openChat('Mia Rose')"><img src="https://i.pravatar.cc/100?img=32"><div><b>Mia Rose</b><div class="muted">Sent you a photo</div></div></div>
+ <div class="chat-list" onclick="openChat('AVYRA AI')"><img src="https://i.pravatar.cc/100?img=68"><div><b>AVYRA AI</b><div class="muted">Your personal assistant</div></div></div>
+ <div class="tabs">
+  <button class="secondary" onclick="showNotice('Groups','Group creation will connect to the AVYRA server.')">Groups</button>
+  <button class="secondary" onclick="showNotice('Channels','Channel subscriptions will connect to the AVYRA server.')">Channels</button>
+  <button class="secondary" onclick="showNotice('Saved Messages','Your private cloud storage will appear here.')">Saved</button>
+ </div>
+ <div class="panel">
+  <b>Calls</b>
+  <p class="muted">Audio and video calling interface</p>
+  <button class="secondary" onclick="showNotice('Audio call','Real calls require a calling service and server connection.')">☎ Audio</button>
+  <button class="secondary" onclick="showNotice('Video call','Video calls require a calling service and server connection.')">▣ Video</button>
+ </div>
+</section>
+
+<section id="chat" class="page">
+ <button class="secondary" onclick="openPage('messages')">← Back</button>
+ <h2 id="chat-title" class="section-title">Conversation</h2>
+ <div id="chat-messages" class="chatbox">
+  <div class="bubble">Hello! Welcome to AVYRA. ❤️</div>
+ </div>
+ <div class="row">
+  <input id="chat-input" placeholder="Write a message...">
+  <button class="primary" onclick="sendMessage()">Send</button>
+ </div>
+ <div class="tabs">
+  <button class="secondary" onclick="showNotice('Voice message','Voice recording needs microphone access and server support.')">🎙 Voice</button>
+  <button class="secondary" onclick="showNotice('File sharing','File sharing needs cloud storage.')">📎 File</button>
+  <button class="secondary" onclick="showNotice('Video call','Calling service required.')">▣ Call</button>
+ </div>
+</section>
+
+<section id="profile" class="page">
+ <div class="profile-card">
+  <div class="profile-top">
+   <img class="big-avatar" id="profile-avatar" src="https://i.pravatar.cc/200?img=11">
+   <h2 id="profile-name">Your Name</h2>
+   <p id="profile-username" class="muted">@yourusername</p>
+   <p id="profile-bio">Welcome to my AVYRA profile! ❤️</p>
+   <div class="stats">
+    <div><strong id="post-count">0</strong><small>Posts</small></div>
+    <div><strong>0</strong><small>Followers</small></div>
+    <div><strong>0</strong><small>Following</small></div>
+   </div>
+   <button class="secondary" onclick="openPage('edit-profile')">Edit profile</button>
+   <button class="secondary" onclick="showNotice('Verified profile','Verification will be available after account verification is implemented.')">Verification</button>
+  </div>
+ </div>
+ <h3 class="section-title">Your posts</h3>
+ <div class="grid" id="profile-grid"></div>
+</section>
+
+<section id="edit-profile" class="page">
+ <h2 class="section-title">Edit profile</h2>
+ <div class="panel">
+  <input id="edit-name" placeholder="Display name">
+  <input id="edit-user" placeholder="Username">
+  <input id="edit-bio" placeholder="Bio">
+  <input id="edit-avatar" placeholder="Avatar image URL">
+  <button class="primary" onclick="saveProfile()">Save changes</button>
+ </div>
+</section>
+
+<section id="notifications" class="page">
+ <h2 class="section-title">Notifications</h2>
+ <div class="panel">
+  <p>♡ Alex liked your post.</p>
+  <p>✦ Mia started following you.</p>
+  <p>✉ You have a new message.</p>
+  <p>◉ A creator you follow shared a story.</p>
+ </div>
+</section>
+
+<section id="ai" class="page">
+ <h2 class="section-title">AVYRA AI ✨</h2>
+ <div class="panel">
+  <p>Hi! I'm your AVYRA assistant. Ask me anything.</p>
+  <div id="ai-answer" class="bubble">How can I help you today?</div>
+  <textarea id="ai-question" placeholder="Ask a question..."></textarea>
+  <button class="primary" onclick="askAI()">Send to AI</button>
+  <p class="muted">This demo needs an AI service connection for real answers.</p>
+ </div>
+</section>
+
+<section id="settings" class="page">
+ <h2 class="section-title">Settings</h2>
+ <div class="panel">
+  <div class="feature"><strong>Account</strong><p>Phone number, account security and recovery</p></div>
+  <div class="feature"><strong>Privacy</strong><p>Private account, online status, blocked users</p></div>
+  <div class="feature"><strong>Security</strong><p>Two-factor authentication and active devices</p></div>
+  <div class="feature"><strong>Language</strong>
+   <select id="language" onchange="changeLanguage(this.value)">
+    <option value="en">English</option><option value="fa">فارسی</option><option value="es">Español</option><option value="fr">Français</option>
+   </select>
+  </div>
+  <div class="feature"><strong>Appearance</strong>
+   <select onchange="changeTheme(this.value)"><option value="light">Light</option><option value="soft">Soft lavender</option></select>
+  </div>
+  <div class="feature"><strong>Archive</strong><p>Stories and posts archive</p></div>
+  <div class="feature"><strong>Help & Support</strong><p>Help center and report a problem</p></div>
+  <button class="secondary" onclick="showNotice('Account recovery','Phone number and SMS verification will be connected to the authentication server.')">Account recovery</button>
+  <button class="secondary" onclick="showNotice('Privacy','Privacy controls will be activated with the backend.')">Privacy controls</button>
+ </div>
+</section>
+
+<section id="live" class="page">
+ <h2 class="section-title">Live</h2>
+ <div class="panel">
+  <h3>Watch live streams</h3>
+  <p class="muted">Discover live creators and broadcasts.</p>
+  <button class="primary" onclick="showNotice('Live streams','Live video requires a streaming service and server.')">Explore live</button>
+  <button class="secondary" onclick="showNotice('Start live','Broadcasting is subject to age restrictions and server setup.')">Start a live</button>
+ </div>
+</section>
+
+<div class="tagline">AVYRA, Beyond an Ordinary Friendship. Join Us ❤️</div>
+</main>
+
+<nav class="bottom-nav">
+ <button class="active" onclick="openPage('home',this)"><b>⌂</b>Home</button>
+ <button onclick="openPage('explore',this)"><b>⌕</b>Explore</button>
+ <button onclick="openPage('create',this)"><b>＋</b>Create</button>
+ <button onclick="openPage('messages',this)"><b>✉</b>Messages</button>
+ <button onclick="openPage('profile',this)"><b>◎</b>Profile</button>
+</nav>
+
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()">
+ <div class="modal-content">
+  <button class="modal-close" onclick="closeModal()">×</button>
+  <div id="modal-body"></div>
+ </div>
+</div>
+
+<script>
+const pages=['home','explore','create','messages','chat','profile','edit-profile','notifications','ai','settings','live'];
+let currentChat='Alex Morgan';
+let myPosts=JSON.parse(localStorage.getItem('avyra_posts')||'[]');
+
+function openPage(id,button){
+ pages.forEach(p=>document.getElementById(p)?.classList.remove('active'));
+ document.getElementById(id)?.classList.add('active');
+ document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.remove('active'));
+ if(button)button.classList.add('active');
+ window.scrollTo(0,0);
+}
+function showNotice(title,message){
+ document.getElementById('modal-body').innerHTML='<h2>'+title+'</h2><p>'+message+'</p><button class="primary" onclick="closeModal()">OK</button>';
+ document.getElementById('modal').classList.add('show');
+}
+function closeModal(){document.getElementById('modal').classList.remove('show')}
+function like(btn){
+ btn.classList.toggle('liked');
+ btn.textContent=btn.classList.contains('liked')?'♥':'♡';
+ let likes=btn.closest('.post').querySelector('.likes');
+ let n=parseInt(likes.textContent)||0;
+ likes.textContent=(n+(btn.classList.contains('liked')?1:-1))+' likes';
+}
+function comment(){showNotice('Comments','Comments interface demo. Server connection is needed to save comments.')}
+function sharePost(){showNotice('Share','Post sharing and copy-link features will be connected to the server.')}
+function publishPost(){
+ let text=document.getElementById('post-text').value.trim();
+ let url=document.getElementById('post-image').value.trim();
+ if(!text&&!url){showNotice('New post','Write something or add an image first.');return}
+ let post={text,url};
+ myPosts.unshift(post);
+ localStorage.setItem('avyra_posts',JSON.stringify(myPosts));
+ renderPosts();
+ document.getElementById('post-text').value='';
+ document.getElementById('post-image').value='';
+ openPage('home');
+}
+function renderPosts(){
+ let feed=document.getElementById('feed');
+ feed.querySelectorAll('.user-post').forEach(p=>p.remove());
+ myPosts.forEach(p=>{
+  let el=document.createElement('article');el.className='post user-post';
+  let head=document.createElement('div');head.className='post-head';
+  head.innerHTML='<img class="avatar" src="https://i.pravatar.cc/100?img=11"><div><b>Your Name</b><small>@yourusername · just now</small></div>';
+  el.appendChild(head);
+  if(p.text){let caption=document.createElement('p');caption.className='caption';caption.textContent=p.text;el.appendChild(caption)}
+  if(p.url){let img=document.createElement('img');img.className='post-image';img.src=p.url;el.appendChild(img)}
+  el.insertAdjacentHTML('beforeend','<div class="post-actions"><button class="action" onclick="like(this)">♡</button><button class="action" onclick="comment()">◯</button><button class="action" onclick="sharePost()">↗</button></div><b class="likes">0 likes</b>');
+  feed.prepend(el);
+ });
+ document.getElementById('post-count').textContent=myPosts.length;
+ document.getElementById('profile-grid').innerHTML=myPosts.filter(p=>p.url).map(p=>'<img src="'+escapeAttr(p.url)+'">').join('');
+}
+function escapeAttr(s){return String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
+function publishStory(){
+ let t=document.getElementById('story-text').value.trim();
+ if(!t){showNotice('Story','Write something first.');return}
+ let d=document.createElement('div');d.className='story';
+ let a=document.createElement('div');a.className='avatar';a.style.display='grid';a.style.placeItems='center';a.textContent='✨';
+ let label=document.createElement('div');label.textContent='Your story';
+ d.append(a,label);document.getElementById('stories').append(d);
+ document.getElementById('story-text').value='';
+ showNotice('Story created','Your story is displayed in this demo. Real 24-hour expiry needs server support.');
+}
+function saveDraft(){localStorage.setItem('avyra_draft',document.getElementById('post-text').value);showNotice('Draft saved','Your draft is saved on this device.')}
+function openChat(name){
+ currentChat=name;document.getElementById('chat-title').textContent=name;
+ openPage('chat'); 
+}
+function sendMessage(){
+ let input=document.getElementById('chat-input');
+ if(!input.value.trim())return;
+ let b=document.createElement('div');b.className='bubble me';b.textContent=input.value;
+ document.getElementById('chat-messages').append(b);input.value='';
+}
+function saveProfile(){
+ let name=document.getElementById('edit-name').value;
+ let user=document.getElementById('edit-user').value;
+ let bio=document.getElementById('edit-bio').value;
+ let avatar=document.getElementById('edit-avatar').value;
+ if(name)document.getElementById('profile-name').textContent=name;
+ if(user)document.getElementById('profile-username').textContent='@'+user.replace('@','');
+ if(bio)document.getElementById('profile-bio').textContent=bio;
+ if(avatar)document.getElementById('profile-avatar').src=avatar;
+ showNotice('Profile updated','Changes are currently saved only in this page session.');
+ openPage('profile');
+}
+function askAI(){
+ let q=document.getElementById('ai-question').value.trim();
+ if(!q)return;
+ document.getElementById('ai-answer').textContent='Your question: '+q+' — Connect an AI API to receive real AI answers.';
+ document.getElementById('ai-question').value='';
+}
+function exploreTab(name){document.getElementById('explore-label').textContent='Showing: '+name}
+function searchExplore(){
+ let q=document.getElementById('search').value.toLowerCase();
+ document.getElementById('explore-label').textContent=q?'Searching for: '+q:'Discover something new.';
+}
+function changeTheme(value){
+ document.body.style.background=value==='soft'?'#faf7ff':'#fff';
+}
+function changeLanguage(value){
+ if(value==='fa'){document.documentElement.lang='fa';document.documentElement.dir='rtl';}
+ else{document.documentElement.lang=value;document.documentElement.dir='ltr';}
+ showNotice('Language','Language direction updated. Full translation will be added to the language system.');
+}
+renderPosts();
+</script>
+</body>
+</html>
