@@ -1563,5 +1563,328 @@ async function avyraSaveProfile() {
   }
 }
 </script>
+
+<style>
+#avyra-social {
+  position:fixed;
+  bottom:80px;
+  right:15px;
+  z-index:99990;
+  font-family:Arial,sans-serif;
+}
+#avyra-social-open {
+  background:linear-gradient(90deg,#7650d5,#3987e8);
+  color:white;
+  border:0;
+  border-radius:14px;
+  padding:13px 18px;
+  font-weight:bold;
+}
+#avyra-social-panel {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:99999;
+  overflow:auto;
+  background:#0006;
+  padding:15px;
+}
+#avyra-social-card {
+  max-width:460px;
+  margin:25px auto;
+  background:white;
+  color:#333;
+  border-radius:22px;
+  padding:20px;
+  font-family:Arial,sans-serif;
+}
+#avyra-social-card input {
+  box-sizing:border-box;
+  width:100%;
+  padding:13px;
+  border:1px solid #ddd;
+  border-radius:11px;
+  margin:10px 0;
+}
+.avyra-social-btn {
+  border:0;
+  border-radius:10px;
+  padding:10px 14px;
+  background:#7650d5;
+  color:white;
+  margin:4px;
+}
+.avyra-social-user {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:12px 5px;
+  border-bottom:1px solid #eee;
+}
+.avyra-social-muted {
+  color:#777;
+  font-size:13px;
+}
+</style>
+
+<div id="avyra-social">
+  <button id="avyra-social-open" onclick="avyraOpenSocial()">
+    Find Friends
+  </button>
+</div>
+
+<div id="avyra-social-panel">
+  <div id="avyra-social-card">
+    <h2 style="color:#7650d5">AVYRA Friends</h2>
+
+    <div>
+      <input id="avyra-social-search"
+        placeholder="Search by username...">
+      <button class="avyra-social-btn"
+        onclick="avyraSearchUsers()">Search</button>
+    </div>
+
+    <div id="avyra-social-message"></div>
+    <div id="avyra-social-results"></div>
+
+    <hr>
+
+    <h3>My Connections</h3>
+    <p>
+      Followers: <b id="avyra-followers-count">0</b>
+      &nbsp; | &nbsp;
+      Following: <b id="avyra-following-count">0</b>
+    </p>
+
+    <button class="avyra-social-btn"
+      onclick="avyraShowConnections('followers')">
+      Followers
+    </button>
+
+    <button class="avyra-social-btn"
+      onclick="avyraShowConnections('following')">
+      Following
+    </button>
+
+    <div id="avyra-social-list"></div>
+
+    <button class="avyra-social-btn"
+      style="background:#eee;color:#333"
+      onclick="document.getElementById('avyra-social-panel').style.display='none'">
+      Close
+    </button>
+  </div>
+</div>
+
+<script>
+async function avyraOpenSocial() {
+  document.getElementById('avyra-social-panel').style.display = 'block';
+  await avyraLoadCounts();
+}
+
+async function avyraLoadCounts() {
+  const user = await avyraCurrentUser();
+
+  if (!user) {
+    document.getElementById('avyra-social-message').textContent =
+      'Please sign in first.';
+    return;
+  }
+
+  const [followers, following] = await Promise.all([
+    avyraDB.from('follows')
+      .select('*', {count:'exact',head:true})
+      .eq('following_id',user.id),
+
+    avyraDB.from('follows')
+      .select('*', {count:'exact',head:true})
+      .eq('follower_id',user.id)
+  ]);
+
+  if (followers.error || following.error) {
+    document.getElementById('avyra-social-message').textContent =
+      followers.error?.message || following.error?.message;
+    return;
+  }
+
+  document.getElementById('avyra-followers-count').textContent =
+    followers.count ?? 0;
+
+  document.getElementById('avyra-following-count').textContent =
+    following.count ?? 0;
+}
+
+async function avyraSearchUsers() {
+  const user = await avyraCurrentUser();
+  const message = document.getElementById('avyra-social-message');
+  const results = document.getElementById('avyra-social-results');
+  const term = document.getElementById('avyra-social-search').value.trim();
+
+  results.innerHTML = '';
+
+  if (!user) {
+    message.textContent = 'Please sign in first.';
+    return;
+  }
+
+  if (!term) {
+    message.textContent = 'Enter a username to search.';
+    return;
+  }
+
+  message.textContent = 'Searching...';
+
+  const {data,error} = await avyraDB
+    .from('profiles')
+    .select('id,username,display_name,bio,avatar_url')
+    .ilike('username','%' + term + '%')
+    .neq('id',user.id)
+    .limit(20);
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  message.textContent = data.length ? 'Search results:' : 'No users found.';
+
+  for (const profile of data) {
+    const row = document.createElement('div');
+    row.className = 'avyra-social-user';
+
+    const info = document.createElement('div');
+    const name = document.createElement('b');
+    name.textContent = profile.display_name || profile.username;
+    const username = document.createElement('div');
+    username.className = 'avyra-social-muted';
+    username.textContent = '@' + profile.username;
+
+    info.append(name,username);
+
+    const button = document.createElement('button');
+    button.className = 'avyra-social-btn';
+    button.textContent = 'Loading...';
+    button.disabled = true;
+
+    row.append(info,button);
+    results.appendChild(row);
+
+    const {data:existing,error:followError} = await avyraDB
+      .from('follows')
+      .select('id')
+      .eq('follower_id',user.id)
+      .eq('following_id',profile.id)
+      .maybeSingle();
+
+    if (followError) {
+      button.textContent = 'Error';
+      continue;
+    }
+
+    button.disabled = false;
+    button.textContent = existing ? 'Following' : 'Follow';
+
+    button.onclick = async () => {
+      button.disabled = true;
+
+      if (button.textContent === 'Following') {
+        const {error} = await avyraDB
+          .from('follows')
+          .delete()
+          .eq('follower_id',user.id)
+          .eq('following_id',profile.id);
+
+        if (error) {
+          message.textContent = error.message;
+        } else {
+          button.textContent = 'Follow';
+        }
+      } else {
+        const {error} = await avyraDB
+          .from('follows')
+          .insert({
+            follower_id:user.id,
+            following_id:profile.id
+          });
+
+        if (error) {
+          message.textContent = error.message;
+        } else {
+          button.textContent = 'Following';
+        }
+      }
+
+      button.disabled = false;
+      await avyraLoadCounts();
+    };
+  }
+}
+
+async function avyraShowConnections(type) {
+  const user = await avyraCurrentUser();
+  const list = document.getElementById('avyra-social-list');
+  const message = document.getElementById('avyra-social-message');
+
+  list.innerHTML = '';
+
+  if (!user) {
+    message.textContent = 'Please sign in first.';
+    return;
+  }
+
+  const column = type === 'followers'
+    ? 'following_id'
+    : 'follower_id';
+
+  const targetColumn = type === 'followers'
+    ? 'follower_id'
+    : 'following_id';
+
+  const {data,error} = await avyraDB
+    .from('follows')
+    .select('follower_id,following_id')
+    .eq(column,user.id);
+
+  if (error) {
+    message.textContent = error.message;
+    return;
+  }
+
+  const ids = data.map(item => item[targetColumn]);
+
+  if (!ids.length) {
+    list.textContent = 'No users yet.';
+    return;
+  }
+
+  const {data:profiles,error:profileError} = await avyraDB
+    .from('profiles')
+    .select('username,display_name')
+    .in('id',ids);
+
+  if (profileError) {
+    message.textContent = profileError.message;
+    return;
+  }
+
+  for (const profile of profiles) {
+    const row = document.createElement('div');
+    row.className = 'avyra-social-user';
+
+    const name = document.createElement('span');
+    name.textContent =
+      (profile.display_name || profile.username) +
+      '  @' + profile.username;
+
+    row.appendChild(name);
+    list.appendChild(row);
+  }
+
+  message.textContent = type === 'followers'
+    ? 'Your followers'
+    : 'People you follow';
+}
+</script>
 </body>
 </html>
