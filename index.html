@@ -2621,5 +2621,567 @@ document.addEventListener('DOMContentLoaded',() => {
   avyraLoadNotifications();
 });
 </script>
+
+<style>
+#avyra-media-center {
+  max-width:650px;
+  margin:25px auto;
+  padding:14px;
+  color:#333;
+  font-family:Arial,sans-serif;
+}
+#avyra-media-center .am-card {
+  background:white;
+  border:1px solid #eee;
+  border-radius:17px;
+  padding:15px;
+  margin:12px 0;
+  box-shadow:0 4px 15px #00000009;
+}
+#avyra-media-center input,
+#avyra-media-center textarea {
+  box-sizing:border-box;
+  width:100%;
+  padding:12px;
+  border:1px solid #e5e0ef;
+  border-radius:11px;
+  margin:7px 0;
+  font:inherit;
+}
+#avyra-media-center button {
+  border:0;
+  border-radius:10px;
+  padding:10px 13px;
+  margin:5px 3px;
+  background:#7650d5;
+  color:white;
+  cursor:pointer;
+}
+#avyra-media-center button:disabled {
+  opacity:.5;
+}
+#avyra-media-center .am-muted {
+  color:#888;
+  font-size:12px;
+}
+#avyra-media-center img,
+#avyra-media-center video {
+  width:100%;
+  max-height:420px;
+  object-fit:contain;
+  border-radius:12px;
+  background:#f5f5f5;
+  margin-top:8px;
+}
+#avyra-media-center .am-story {
+  display:inline-flex;
+  flex-direction:column;
+  vertical-align:top;
+  width:115px;
+  margin:5px;
+  padding:7px;
+  border:1px solid #eee;
+  border-radius:13px;
+  background:#faf9fd;
+}
+#avyra-media-center .am-story img,
+#avyra-media-center .am-story video {
+  width:100%;
+  height:110px;
+  object-fit:cover;
+}
+#avyra-media-center .am-story button {
+  font-size:11px;
+  padding:7px;
+}
+#avyra-media-message {
+  color:#7650d5;
+  font-size:13px;
+  margin:10px 0;
+}
+</style>
+
+<section id="avyra-media-center">
+  <h2 style="color:#7650d5">AVYRA Media</h2>
+  <p class="am-muted">Photos, videos and stories from your world.</p>
+
+  <div class="am-card">
+    <h3>📸 Create a photo or video post</h3>
+    <textarea id="am-post-caption" maxlength="5000"
+      placeholder="Write a caption..."></textarea>
+    <input id="am-post-file" type="file"
+      accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime">
+    <button id="am-post-submit" onclick="avyraMediaCreatePost()">
+      Publish Media Post
+    </button>
+  </div>
+
+  <div class="am-card">
+    <h3>⭕ Create a 24-hour story</h3>
+    <input id="am-story-caption" maxlength="1000"
+      placeholder="Add a story caption...">
+    <input id="am-story-file" type="file"
+      accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime">
+    <button id="am-story-submit" onclick="avyraMediaCreateStory()">
+      Publish Story
+    </button>
+    <p class="am-muted">Stories expire automatically from the visible feed after 24 hours.</p>
+  </div>
+
+  <div id="avyra-media-message"></div>
+
+  <div class="am-card">
+    <h3>⭕ Stories</h3>
+    <button onclick="avyraMediaLoadStories()">Refresh Stories</button>
+    <div id="am-stories">Loading stories...</div>
+  </div>
+
+  <div class="am-card">
+    <h3>⭐ Highlights</h3>
+    <button onclick="avyraMediaLoadHighlights()">Refresh Highlights</button>
+    <div id="am-highlights">Loading highlights...</div>
+  </div>
+
+  <div class="am-card">
+    <h3>🖼️ Community Media Posts</h3>
+    <button onclick="avyraMediaLoadPosts()">Refresh Posts</button>
+    <div id="am-posts">Loading posts...</div>
+  </div>
+</section>
+
+<script>
+const AVYRA_MEDIA_BUCKET = 'avyra-media';
+const AVYRA_MEDIA_MAX_SIZE = 50 * 1024 * 1024;
+
+function avyraMediaMessage(message) {
+  document.getElementById('avyra-media-message').textContent = message;
+}
+
+function avyraMediaElement(tag,text,className) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+function avyraMediaButton(text,action) {
+  const button = avyraMediaElement('button',text);
+  button.type = 'button';
+  button.addEventListener('click',action);
+  return button;
+}
+
+async function avyraMediaGetUser() {
+  const {data,error} = await avyraDB.auth.getUser();
+  if (error) throw error;
+  if (!data.user) throw new Error('Please sign in first.');
+  return data.user;
+}
+
+function avyraMediaCheckFile(file) {
+  if (!file) throw new Error('Choose a photo or video first.');
+
+  const allowed = [
+    'image/jpeg','image/png','image/webp','image/gif',
+    'video/mp4','video/webm','video/quicktime'
+  ];
+
+  if (!allowed.includes(file.type)) {
+    throw new Error('This file format is not supported.');
+  }
+
+  if (file.size > AVYRA_MEDIA_MAX_SIZE) {
+    throw new Error('The file must be 50 MB or smaller.');
+  }
+
+  return file.type.startsWith('video/') ? 'video' : 'image';
+}
+
+async function avyraMediaUpload(file,user) {
+  const mediaType = avyraMediaCheckFile(file);
+  const extension = file.name.split('.').pop().toLowerCase()
+    .replace(/[^a-z0-9]/g,'');
+
+  const randomPart = Math.random().toString(36).slice(2,12);
+  const path = user.id + '/' + Date.now() + '-' +
+    randomPart + (extension ? '.' + extension : '');
+
+  const {error} = await avyraDB.storage
+    .from(AVYRA_MEDIA_BUCKET)
+    .upload(path,file,{
+      cacheControl:'3600',
+      upsert:false,
+      contentType:file.type
+    });
+
+  if (error) throw error;
+
+  const {data} = avyraDB.storage
+    .from(AVYRA_MEDIA_BUCKET)
+    .getPublicUrl(path);
+
+  return {
+    path,
+    url:data.publicUrl,
+    type:mediaType
+  };
+}
+
+function avyraMediaRender(mediaType,url,parent) {
+  let media;
+
+  if (mediaType === 'video') {
+    media = document.createElement('video');
+    media.controls = true;
+    media.playsInline = true;
+    media.preload = 'metadata';
+  } else {
+    media = document.createElement('img');
+    media.alt = 'AVYRA media';
+    media.loading = 'lazy';
+  }
+
+  media.src = url;
+  parent.appendChild(media);
+}
+
+async function avyraMediaCreatePost() {
+  const button = document.getElementById('am-post-submit');
+
+  try {
+    button.disabled = true;
+    avyraMediaMessage('Uploading your media...');
+
+    const user = await avyraMediaGetUser();
+    const file = document.getElementById('am-post-file').files[0];
+    const caption = document.getElementById('am-post-caption').value.trim();
+
+    const uploaded = await avyraMediaUpload(file,user);
+
+    const {error} = await avyraDB.from('posts').insert({
+      user_id:user.id,
+      content:caption || ' ',
+      media_path:uploaded.path,
+      media_type:uploaded.type
+    });
+
+    if (error) {
+      await avyraDB.storage.from(AVYRA_MEDIA_BUCKET).remove([uploaded.path]);
+      throw error;
+    }
+
+    document.getElementById('am-post-file').value = '';
+    document.getElementById('am-post-caption').value = '';
+
+    avyraMediaMessage('Your media post is published!');
+    await avyraMediaLoadPosts();
+
+  } catch(error) {
+    avyraMediaMessage('Error: ' + error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function avyraMediaCreateStory() {
+  const button = document.getElementById('am-story-submit');
+
+  try {
+    button.disabled = true;
+    avyraMediaMessage('Uploading your story...');
+
+    const user = await avyraMediaGetUser();
+    const file = document.getElementById('am-story-file').files[0];
+    const caption = document.getElementById('am-story-caption').value.trim();
+
+    const uploaded = await avyraMediaUpload(file,user);
+
+    const expiresAt = new Date(
+      Date.now() + 24 * 60 * 60 * 1000
+    ).toISOString();
+
+    const {error} = await avyraDB.from('stories').insert({
+      user_id:user.id,
+      media_path:uploaded.path,
+      media_type:uploaded.type,
+      caption,
+      expires_at:expiresAt
+    });
+
+    if (error) {
+      await avyraDB.storage.from(AVYRA_MEDIA_BUCKET).remove([uploaded.path]);
+      throw error;
+    }
+
+    document.getElementById('am-story-file').value = '';
+    document.getElementById('am-story-caption').value = '';
+
+    avyraMediaMessage('Your story is published for 24 hours!');
+    await avyraMediaLoadStories();
+
+  } catch(error) {
+    avyraMediaMessage('Error: ' + error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function avyraMediaLoadStories() {
+  const area = document.getElementById('am-stories');
+  area.textContent = 'Loading...';
+
+  try {
+    const {data:stories,error} = await avyraDB
+      .from('stories')
+      .select('*')
+      .gt('expires_at',new Date().toISOString())
+      .order('created_at',{ascending:false})
+      .limit(60);
+
+    if (error) throw error;
+
+    area.replaceChildren();
+
+    if (!stories.length) {
+      area.textContent = 'No active stories yet.';
+      return;
+    }
+
+    const user = await avyraCurrentUser();
+    const ids = [...new Set(stories.map(s => s.user_id))];
+
+    const {data:profiles,error:profileError} = await avyraDB
+      .from('profiles')
+      .select('id,username,display_name')
+      .in('id',ids);
+
+    if (profileError) throw profileError;
+
+    const profileMap = new Map(profiles.map(p => [p.id,p]));
+
+    for (const story of stories) {
+      const profile = profileMap.get(story.user_id);
+      const card = avyraMediaElement('div',undefined,'am-story');
+      const name = profile?.display_name || profile?.username || 'AVYRA User';
+
+      card.appendChild(avyraMediaElement('b',name));
+      const {data} = avyraDB.storage
+        .from(AVYRA_MEDIA_BUCKET)
+        .getPublicUrl(story.media_path);
+
+      avyraMediaRender(story.media_type,data.publicUrl,card);
+
+      if (story.caption) {
+        card.appendChild(avyraMediaElement('p',story.caption));
+      }
+
+      const expiry = Math.max(
+        0,
+        Math.ceil((new Date(story.expires_at).getTime() - Date.now()) / 3600000)
+      );
+
+      card.appendChild(
+        avyraMediaElement('small',expiry + ' hours left','am-muted')
+      );
+
+      if (user && user.id === story.user_id) {
+        card.appendChild(avyraMediaButton('Delete Story',async () => {
+          if (!confirm('Delete this story?')) return;
+
+          const {error} = await avyraDB
+            .from('stories')
+            .delete()
+            .eq('id',story.id)
+            .eq('user_id',user.id);
+
+          if (error) {
+            avyraMediaMessage(error.message);
+          } else {
+            avyraMediaMessage('Story deleted.');
+            await avyraMediaLoadStories();
+          }
+        }));
+      }
+
+      card.appendChild(avyraMediaButton('Save to Highlights',async () => {
+        try {
+          if (!user) throw new Error('Sign in first.');
+
+          const title = prompt('Highlight title:','My Highlights');
+          if (title === null || !title.trim()) return;
+
+          const {error} = await avyraDB.from('story_highlights').insert({
+            user_id:user.id,
+            title:title.trim(),
+            media_path:story.media_path,
+            media_type:story.media_type
+          });
+
+          if (error) throw error;
+
+          avyraMediaMessage('Added to highlights!');
+          await avyraMediaLoadHighlights();
+
+        } catch(error) {
+          avyraMediaMessage(error.message);
+        }
+      }));
+
+      area.appendChild(card);
+    }
+
+  } catch(error) {
+    area.textContent = 'Story error: ' + error.message;
+  }
+}
+
+async function avyraMediaLoadHighlights() {
+  const area = document.getElementById('am-highlights');
+  area.textContent = 'Loading...';
+
+  try {
+    const {data:items,error} = await avyraDB
+      .from('story_highlights')
+      .select('*')
+      .order('created_at',{ascending:false})
+      .limit(60);
+
+    if (error) throw error;
+
+    area.replaceChildren();
+
+    if (!items.length) {
+      area.textContent = 'No highlights yet.';
+      return;
+    }
+
+    const user = await avyraCurrentUser();
+
+    for (const item of items) {
+      const card = avyraMediaElement('div',undefined,'am-story');
+      card.appendChild(avyraMediaElement('b',item.title));
+
+      const {data} = avyraDB.storage
+        .from(AVYRA_MEDIA_BUCKET)
+        .getPublicUrl(item.media_path);
+
+      avyraMediaRender(item.media_type,data.publicUrl,card);
+
+      if (user && user.id === item.user_id) {
+        card.appendChild(avyraMediaButton('Delete',async () => {
+          if (!confirm('Delete this highlight?')) return;
+
+          const {error} = await avyraDB
+            .from('story_highlights')
+            .delete()
+            .eq('id',item.id)
+            .eq('user_id',user.id);
+
+          if (error) {
+            avyraMediaMessage(error.message);
+          } else {
+            await avyraMediaLoadHighlights();
+          }
+        }));
+      }
+
+      area.appendChild(card);
+    }
+
+  } catch(error) {
+    area.textContent = 'Highlight error: ' + error.message;
+  }
+}
+
+async function avyraMediaLoadPosts() {
+  const area = document.getElementById('am-posts');
+  area.textContent = 'Loading...';
+
+  try {
+    const {data:posts,error} = await avyraDB
+      .from('posts')
+      .select('*')
+      .not('media_path','is',null)
+      .order('created_at',{ascending:false})
+      .limit(40);
+
+    if (error) throw error;
+
+    area.replaceChildren();
+
+    if (!posts.length) {
+      area.textContent = 'No media posts yet.';
+      return;
+    }
+
+    const user = await avyraCurrentUser();
+    const ids = [...new Set(posts.map(p => p.user_id))];
+
+    const {data:profiles,error:profileError} = await avyraDB
+      .from('profiles')
+      .select('id,username,display_name')
+      .in('id',ids);
+
+    if (profileError) throw profileError;
+
+    const profileMap = new Map(profiles.map(p => [p.id,p]));
+
+    for (const post of posts) {
+      const card = avyraMediaElement('article',undefined,'am-card');
+      const profile = profileMap.get(post.user_id);
+
+      card.appendChild(avyraMediaElement(
+        'b',
+        profile?.display_name || profile?.username || 'AVYRA User'
+      ));
+
+      if (post.content && post.content.trim()) {
+        card.appendChild(avyraMediaElement('p',post.content));
+      }
+
+      const {data} = avyraDB.storage
+        .from(AVYRA_MEDIA_BUCKET)
+        .getPublicUrl(post.media_path);
+
+      avyraMediaRender(post.media_type,data.publicUrl,card);
+
+      card.appendChild(avyraMediaElement(
+        'small',
+        new Date(post.created_at).toLocaleString(),
+        'am-muted'
+      ));
+
+      if (user && user.id === post.user_id) {
+        card.appendChild(avyraMediaButton('Delete Post',async () => {
+          if (!confirm('Delete this media post?')) return;
+
+          const {error} = await avyraDB
+            .from('posts')
+            .delete()
+            .eq('id',post.id)
+            .eq('user_id',user.id);
+
+          if (error) {
+            avyraMediaMessage(error.message);
+          } else {
+            await avyraMediaLoadPosts();
+          }
+        }));
+      }
+
+      area.appendChild(card);
+    }
+
+  } catch(error) {
+    area.textContent = 'Media post error: ' + error.message;
+  }
+}
+
+document.addEventListener('DOMContentLoaded',() => {
+  avyraMediaLoadStories();
+  avyraMediaLoadHighlights();
+  avyraMediaLoadPosts();
+});
+</script>
 </body>
 </html>
