@@ -1248,5 +1248,89 @@ async function avyraSubmit() {
     Sign Up
   </button>
 </div>
+
+<style>
+#avyra-user-status {
+  position:fixed;
+  top:12px;
+  right:12px;
+  z-index:99997;
+  display:none;
+  align-items:center;
+  gap:9px;
+  background:white;
+  padding:9px 13px;
+  border-radius:14px;
+  box-shadow:0 3px 15px #0002;
+  font-family:Arial,sans-serif;
+}
+#avyra-user-status button {
+  border:0;
+  background:#7650d5;
+  color:white;
+  padding:9px 13px;
+  border-radius:10px;
+}
+</style>
+
+<div id="avyra-user-status">
+  <span id="avyra-user-name"></span>
+  <button onclick="avyraSignOutUI()">Log Out</button>
+</div>
+
+<script>
+function avyraRefreshButtons(user) {
+  document.querySelectorAll('button').forEach(button => {
+    if (button.closest('#avyra-auth-page')) return;
+
+    const label = button.textContent.trim();
+
+    if (label === 'Sign In' || label === 'Sign Up') {
+      button.style.display = user ? 'none' : '';
+    }
+  });
+
+  const status = document.getElementById('avyra-user-status');
+  const name = document.getElementById('avyra-user-name');
+
+  if (user) {
+    name.textContent =
+      user.user_metadata?.display_name ||
+      user.user_metadata?.username ||
+      user.email;
+
+    status.style.display = 'flex';
+  } else {
+    status.style.display = 'none';
+  }
+}
+
+async function avyraCheckSession() {
+  const user = await avyraCurrentUser();
+  avyraRefreshButtons(user);
+}
+
+async function avyraSignOutUI() {
+  await avyraLogout();
+  await avyraCheckSession();
+}
+
+const avyraOldLogin = avyraLogin;
+avyraLogin = async function(...args) {
+  const result = await avyraOldLogin(...args);
+  await avyraCheckSession();
+  return result;
+};
+
+const avyraOldRegister = avyraRegister;
+avyraRegister = async function(...args) {
+  const result = await avyraOldRegister(...args);
+  await avyraCheckSession();
+  return result;
+};
+
+document.addEventListener('DOMContentLoaded', avyraCheckSession);
+avyraCheckSession();
+</script>
 </body>
 </html>
