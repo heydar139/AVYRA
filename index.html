@@ -2403,5 +2403,223 @@ document.addEventListener('DOMContentLoaded',() => {
   }
 });
 </script>
+
+<style>
+#avyra-notification-box {
+  position:fixed;
+  top:65px;
+  right:12px;
+  z-index:99990;
+  width:min(350px,calc(100vw - 24px));
+  max-height:75vh;
+  overflow:auto;
+  background:white;
+  color:#333;
+  border:1px solid #eee;
+  border-radius:16px;
+  padding:14px;
+  box-shadow:0 8px 30px #0002;
+  display:none;
+}
+#avyra-notification-box .an-item {
+  padding:12px;
+  border-bottom:1px solid #eee;
+  border-radius:9px;
+  margin:5px 0;
+  background:#faf9fd;
+}
+#avyra-notification-box .an-unread {
+  background:#f0eaff;
+}
+#avyra-notification-button {
+  position:fixed;
+  top:12px;
+  left:12px;
+  z-index:99991;
+  border:0;
+  border-radius:22px;
+  background:#7650d5;
+  color:white;
+  padding:11px 15px;
+  font-size:15px;
+}
+#avyra-notification-box button {
+  border:0;
+  border-radius:8px;
+  padding:7px 10px;
+  margin:5px 3px;
+  background:#7650d5;
+  color:white;
+}
+</style>
+
+<button id="avyra-notification-button"
+ onclick="avyraToggleNotifications()">
+ 🔔 Notifications <span id="avyra-notification-count"></span>
+</button>
+
+<div id="avyra-notification-box">
+  <h3>AVYRA Notifications</h3>
+  <button onclick="avyraLoadNotifications()">Refresh</button>
+  <button onclick="avyraMarkAllNotifications()">Mark all read</button>
+  <div id="avyra-notification-list">Loading...</div>
+</div>
+
+<script>
+async function avyraToggleNotifications() {
+  const box = document.getElementById('avyra-notification-box');
+  box.style.display = box.style.display === 'block' ? 'none' : 'block';
+
+  if (box.style.display === 'block') {
+    await avyraLoadNotifications();
+  }
+}
+
+async function avyraLoadNotifications() {
+  const list = document.getElementById('avyra-notification-list');
+  const count = document.getElementById('avyra-notification-count');
+
+  list.textContent = 'Loading...';
+
+  try {
+    const user = await avyraCurrentUser();
+
+    if (!user) {
+      list.textContent = 'Sign in to see your notifications.';
+      count.textContent = '';
+      return;
+    }
+
+    const {data:items,error} = await avyraDB
+      .from('notifications')
+      .select('*')
+      .eq('recipient_id',user.id)
+      .order('created_at',{ascending:false})
+      .limit(50);
+
+    if (error) throw error;
+
+    const unread = items.filter(item => !item.is_read).length;
+    count.textContent = unread ? '(' + unread + ')' : '';
+
+    list.replaceChildren();
+
+    if (!items.length) {
+      list.textContent = 'You have no notifications yet.';
+      return;
+    }
+
+    const actorIds = [...new Set(
+      items.map(item => item.actor_id).filter(Boolean)
+    )];
+
+    let profiles = [];
+
+    if (actorIds.length) {
+      const result = await avyraDB
+        .from('profiles')
+        .select('id,username,display_name')
+        .in('id',actorIds);
+
+      if (result.error) throw result.error;
+      profiles = result.data;
+    }
+
+    const profileMap = new Map(
+      profiles.map(profile => [profile.id,profile])
+    );
+
+    for (const item of items) {
+      const actor = profileMap.get(item.actor_id);
+      const name = actor
+        ? (actor.display_name || actor.username || 'AVYRA user')
+        : 'A user';
+
+      const messages = {
+        follow: 'started following you.',
+        like: 'liked your post.',
+        comment: 'commented on your post.',
+        reply: 'replied to your comment.'
+      };
+
+      const card = document.createElement('div');
+      card.className = 'an-item' + (item.is_read ? '' : ' an-unread');
+
+      const message = document.createElement('p');
+      message.textContent = name + ' ' +
+        (messages[item.type] || 'sent you a notification.');
+
+      const date = document.createElement('small');
+      date.textContent = new Date(item.created_at).toLocaleString();
+
+      card.append(message,date);
+
+      if (!item.is_read) {
+        const readButton = document.createElement('button');
+        readButton.textContent = 'Mark as read';
+        readButton.onclick = async () => {
+          const {error} = await avyraDB
+            .from('notifications')
+            .update({is_read:true})
+            .eq('id',item.id)
+            .eq('recipient_id',user.id);
+
+          if (error) {
+            alert(error.message);
+          } else {
+            await avyraLoadNotifications();
+          }
+        };
+        card.appendChild(readButton);
+      }
+
+      const deleteButton = document.createElement('button');
+      deleteButton.textContent = 'Delete';
+      deleteButton.onclick = async () => {
+        const {error} = await avyraDB
+          .from('notifications')
+          .delete()
+          .eq('id',item.id)
+          .eq('recipient_id',user.id);
+
+        if (error) {
+          alert(error.message);
+        } else {
+          await avyraLoadNotifications();
+        }
+      };
+
+      card.appendChild(deleteButton);
+      list.appendChild(card);
+    }
+
+  } catch(error) {
+    list.textContent = 'Notification error: ' + error.message;
+  }
+}
+
+async function avyraMarkAllNotifications() {
+  try {
+    const user = await avyraCurrentUser();
+    if (!user) return;
+
+    const {error} = await avyraDB
+      .from('notifications')
+      .update({is_read:true})
+      .eq('recipient_id',user.id)
+      .eq('is_read',false);
+
+    if (error) throw error;
+
+    await avyraLoadNotifications();
+  } catch(error) {
+    alert(error.message);
+  }
+}
+
+document.addEventListener('DOMContentLoaded',() => {
+  avyraLoadNotifications();
+});
+</script>
 </body>
 </html>
