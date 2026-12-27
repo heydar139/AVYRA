@@ -1332,5 +1332,236 @@ avyraRegister = async function(...args) {
 document.addEventListener('DOMContentLoaded', avyraCheckSession);
 avyraCheckSession();
 </script>
+
+<style>
+#avyra-profile-box {
+  position:fixed;
+  bottom:20px;
+  right:15px;
+  z-index:99990;
+  font-family:Arial,sans-serif;
+}
+#avyra-profile-open {
+  border:0;
+  border-radius:15px;
+  padding:13px 19px;
+  background:linear-gradient(90deg,#7650d5,#3987e8);
+  color:white;
+  font-weight:bold;
+}
+#avyra-profile-panel {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:99999;
+  background:#0006;
+  overflow:auto;
+  padding:20px;
+}
+#avyra-profile-card {
+  max-width:430px;
+  margin:35px auto;
+  padding:25px;
+  background:white;
+  border-radius:23px;
+  font-family:Arial,sans-serif;
+  color:#333;
+}
+#avyra-profile-card input,
+#avyra-profile-card textarea {
+  box-sizing:border-box;
+  width:100%;
+  padding:13px;
+  margin:7px 0 14px;
+  border:1px solid #ddd;
+  border-radius:11px;
+  font-size:15px;
+}
+#avyra-profile-card textarea {
+  min-height:90px;
+  resize:vertical;
+}
+#avyra-profile-card button {
+  border:0;
+  border-radius:11px;
+  padding:12px 17px;
+  margin:5px;
+  cursor:pointer;
+}
+#avyra-profile-save {
+  background:#7650d5;
+  color:white;
+}
+#avyra-profile-close {
+  background:#eee;
+  color:#444;
+}
+#avyra-profile-avatar {
+  width:95px;
+  height:95px;
+  border-radius:50%;
+  object-fit:cover;
+  background:#eee;
+  display:block;
+  margin:12px auto;
+}
+#avyra-profile-message {
+  color:#7650d5;
+  font-size:13px;
+  text-align:center;
+}
+</style>
+
+<div id="avyra-profile-box">
+  <button id="avyra-profile-open"
+    onclick="avyraOpenProfile()">
+    My Profile
+  </button>
+</div>
+
+<div id="avyra-profile-panel">
+  <div id="avyra-profile-card">
+    <h2 style="text-align:center;color:#7650d5">
+      AVYRA Profile
+    </h2>
+
+    <img id="avyra-profile-avatar"
+      src="https://placehold.co/150x150?text=AVYRA"
+      alt="Profile photo">
+
+    <label>Display Name</label>
+    <input id="avyra-p-name" placeholder="Your display name">
+
+    <label>Username</label>
+    <input id="avyra-p-username" placeholder="Your username">
+
+    <label>Bio</label>
+    <textarea id="avyra-p-bio"
+      placeholder="Tell people about yourself..."></textarea>
+
+    <label>Profile Photo URL</label>
+    <input id="avyra-p-avatar"
+      type="url"
+      placeholder="Paste your image URL">
+
+    <button id="avyra-profile-save"
+      onclick="avyraSaveProfile()">
+      Save Changes
+    </button>
+
+    <button id="avyra-profile-close"
+      onclick="avyraCloseProfile()">
+      Close
+    </button>
+
+    <div id="avyra-profile-message"></div>
+  </div>
+</div>
+
+<script>
+async function avyraOpenProfile() {
+  const panel = document.getElementById('avyra-profile-panel');
+  const message = document.getElementById('avyra-profile-message');
+
+  panel.style.display = 'block';
+  message.textContent = 'Loading profile...';
+
+  try {
+    const user = await avyraCurrentUser();
+
+    if (!user) {
+      message.textContent = 'Please sign in first.';
+      return;
+    }
+
+    const { data, error } = await avyraDB
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    document.getElementById('avyra-p-name').value =
+      data?.display_name || '';
+
+    document.getElementById('avyra-p-username').value =
+      data?.username || '';
+
+    document.getElementById('avyra-p-bio').value =
+      data?.bio || '';
+
+    document.getElementById('avyra-p-avatar').value =
+      data?.avatar_url || '';
+
+    document.getElementById('avyra-profile-avatar').src =
+      data?.avatar_url || 'https://placehold.co/150x150?text=AVYRA';
+
+    message.textContent = 'Profile loaded.';
+  } catch (error) {
+    message.textContent = 'Error: ' + error.message;
+  }
+}
+
+function avyraCloseProfile() {
+  document.getElementById('avyra-profile-panel').style.display = 'none';
+}
+
+document.getElementById('avyra-p-avatar').addEventListener('input', function() {
+  document.getElementById('avyra-profile-avatar').src =
+    this.value.trim() || 'https://placehold.co/150x150?text=AVYRA';
+});
+
+async function avyraSaveProfile() {
+  const message = document.getElementById('avyra-profile-message');
+  message.textContent = 'Saving...';
+
+  try {
+    const user = await avyraCurrentUser();
+
+    if (!user) {
+      message.textContent = 'Please sign in first.';
+      return;
+    }
+
+    const username =
+      document.getElementById('avyra-p-username').value.trim();
+
+    const displayName =
+      document.getElementById('avyra-p-name').value.trim();
+
+    const bio =
+      document.getElementById('avyra-p-bio').value.trim();
+
+    const avatar =
+      document.getElementById('avyra-p-avatar').value.trim();
+
+    if (!username || !displayName) {
+      message.textContent = 'Name and username are required.';
+      return;
+    }
+
+    const { error } = await avyraDB
+      .from('profiles')
+      .upsert({
+        id: user.id,
+        username: username,
+        display_name: displayName,
+        bio: bio,
+        avatar_url: avatar
+      });
+
+    if (error) throw error;
+
+    message.textContent = 'Profile saved successfully!';
+
+    document.getElementById('avyra-profile-avatar').src =
+      avatar || 'https://placehold.co/150x150?text=AVYRA';
+
+  } catch (error) {
+    message.textContent = 'Save error: ' + error.message;
+  }
+}
+</script>
 </body>
 </html>
