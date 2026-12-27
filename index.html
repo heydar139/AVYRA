@@ -1886,5 +1886,522 @@ async function avyraShowConnections(type) {
     : 'People you follow';
 }
 </script>
+
+<style>
+#avyra-cloud-feed {
+  max-width:650px;
+  margin:25px auto;
+  padding:15px;
+  color:#333;
+  font-family:Arial,sans-serif;
+}
+#avyra-cloud-feed .af-card {
+  background:white;
+  border:1px solid #eee;
+  border-radius:18px;
+  padding:16px;
+  margin-bottom:15px;
+  box-shadow:0 4px 16px #00000009;
+}
+#avyra-cloud-feed textarea {
+  box-sizing:border-box;
+  width:100%;
+  min-height:85px;
+  padding:13px;
+  border:1px solid #e5e0ef;
+  border-radius:12px;
+  resize:vertical;
+  font:inherit;
+}
+#avyra-cloud-feed button {
+  border:0;
+  border-radius:10px;
+  padding:9px 13px;
+  margin:5px 3px 3px 0;
+  cursor:pointer;
+}
+.af-primary {
+  background:#7650d5;
+  color:white;
+}
+.af-like {
+  background:#fff0f4;
+  color:#d83c70;
+}
+.af-muted {
+  color:#888;
+  font-size:12px;
+}
+.af-comment {
+  background:#f8f6fc;
+  border-radius:12px;
+  padding:10px;
+  margin:9px 0;
+}
+.af-reply {
+  margin-left:20px;
+  border-left:3px solid #b9a3ed;
+  padding-left:10px;
+}
+.af-author {
+  color:#6741b8;
+  font-weight:bold;
+}
+.af-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+#af-message {
+  color:#7650d5;
+  font-size:13px;
+  margin:10px 0;
+}
+</style>
+
+<section id="avyra-cloud-feed">
+  <h2 style="color:#7650d5">AVYRA Community</h2>
+  <p class="af-muted">Share your thoughts with the community.</p>
+
+  <div class="af-card">
+    <h3>Create a post</h3>
+    <textarea id="af-new-post"
+      maxlength="5000"
+      placeholder="What's on your mind?"></textarea>
+    <button class="af-primary" onclick="afCreatePost()">
+      Publish Post
+    </button>
+    <div id="af-message"></div>
+  </div>
+
+  <div id="af-post-list">Loading posts...</div>
+</section>
+
+<script>
+async function afUser() {
+  const {data,error} = await avyraDB.auth.getUser();
+  if (error) throw error;
+  return data.user;
+}
+
+function afElement(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+function afButton(label, className, action) {
+  const button = afElement('button',label,className);
+  button.type = 'button';
+  button.addEventListener('click',action);
+  return button;
+}
+
+function afMessage(text) {
+  document.getElementById('af-message').textContent = text;
+}
+
+async function afCreatePost() {
+  try {
+    const user = await afUser();
+    if (!user) {
+      afMessage('Please sign in before publishing.');
+      return;
+    }
+
+    const input = document.getElementById('af-new-post');
+    const content = input.value.trim();
+
+    if (!content) {
+      afMessage('Write something first.');
+      return;
+    }
+
+    afMessage('Publishing...');
+
+    const {error} = await avyraDB
+      .from('posts')
+      .insert({user_id:user.id,content});
+
+    if (error) throw error;
+
+    input.value = '';
+    afMessage('Your post was published!');
+    await afLoadPosts();
+
+  } catch(error) {
+    afMessage('Error: ' + error.message);
+  }
+}
+
+async function afLoadPosts() {
+  const list = document.getElementById('af-post-list');
+  list.replaceChildren(afElement('p','Loading posts...','af-muted'));
+
+  try {
+    const user = await afUser();
+
+    const {data:posts,error} = await avyraDB
+      .from('posts')
+      .select('*')
+      .order('created_at',{ascending:false})
+      .limit(50);
+
+    if (error) throw error;
+
+    list.replaceChildren();
+
+    if (!posts.length) {
+      list.appendChild(
+        afElement('p','No posts yet. Be the first to publish!','af-muted')
+      );
+      return;
+    }
+
+    const ids = [...new Set(posts.map(p => p.user_id))];
+
+    const {data:profiles,error:profileError} = await avyraDB
+      .from('profiles')
+      .select('id,username,display_name')
+      .in('id',ids);
+
+    if (profileError) throw profileError;
+
+    const profileMap = new Map(
+      profiles.map(p => [p.id,p])
+    );
+
+    for (const post of posts) {
+      const [likes,comments,myLike] = await Promise.all([
+        avyraDB.from('post_likes')
+          .select('*',{count:'exact',head:true})
+          .eq('post_id',post.id),
+
+        avyraDB.from('post_comments')
+          .select('*',{count:'exact',head:true})
+          .eq('post_id',post.id),
+
+        user
+          ? avyraDB.from('post_likes')
+              .select('id')
+              .eq('post_id',post.id)
+              .eq('user_id',user.id)
+              .maybeSingle()
+          : Promise.resolve({data:null,error:null})
+      ]);
+
+      if (likes.error) throw likes.error;
+      if (comments.error) throw comments.error;
+      if (myLike.error) throw myLike.error;
+
+      const profile = profileMap.get(post.user_id);
+      const card = afElement('article',undefined,'af-card');
+
+      const author = afElement(
+        'div',
+        (profile?.display_name || profile?.username || 'AVYRA User') +
+        (profile?.username ? '  @' + profile.username : ''),
+        'af-author'
+      );
+
+      const date = afElement(
+        'div',
+        new Date(post.created_at).toLocaleString(),
+        'af-muted'
+      );
+
+      const content = afElement('p',post.content);
+      content.style.whiteSpace = 'pre-wrap';
+
+      const counts = afElement(
+        'div',
+        (likes.count || 0) + ' Likes · ' +
+        (comments.count || 0) + ' Comments',
+        'af-muted'
+      );
+
+      const actions = afElement('div',undefined,'af-actions');
+
+      const likeButton = afButton(
+        myLike.data ? '♥ Liked' : '♡ Like',
+        'af-like',
+        () => afToggleLike(post.id,Boolean(myLike.data),likeButton,counts)
+      );
+
+      const commentButton = afButton(
+        'Comment',
+        'af-primary',
+        () => afShowCommentForm(post.id,card)
+      );
+
+      actions.append(likeButton,commentButton);
+
+      const commentArea = afElement('div');
+      commentArea.id = 'af-comments-' + post.id;
+
+      card.append(author,date,content,counts,actions,commentArea);
+      list.appendChild(card);
+
+      await afLoadComments(post.id,commentArea,user);
+    }
+
+  } catch(error) {
+    list.replaceChildren(
+      afElement('p','Could not load posts: ' + error.message)
+    );
+  }
+}
+
+async function afToggleLike(postId,liked,button,counts) {
+  try {
+    const user = await afUser();
+
+    if (!user) {
+      afMessage('Please sign in to like posts.');
+      return;
+    }
+
+    button.disabled = true;
+
+    if (liked) {
+      const {error} = await avyraDB
+        .from('post_likes')
+        .delete()
+        .eq('post_id',postId)
+        .eq('user_id',user.id);
+
+      if (error) throw error;
+      button.textContent = '♡ Like';
+
+    } else {
+      const {error} = await avyraDB
+        .from('post_likes')
+        .insert({post_id:postId,user_id:user.id});
+
+      if (error) throw error;
+      button.textContent = '♥ Liked';
+    }
+
+    const {count,error} = await avyraDB
+      .from('post_likes')
+      .select('*',{count:'exact',head:true})
+      .eq('post_id',postId);
+
+    if (error) throw error;
+
+    const text = counts.textContent;
+    const commentPart = text.split(' · ')[1] || '0 Comments';
+    counts.textContent = (count || 0) + ' Likes · ' + commentPart;
+
+  } catch(error) {
+    afMessage('Like error: ' + error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function afShowCommentForm(postId,card) {
+  let form = card.querySelector('.af-new-comment');
+
+  if (form) {
+    form.remove();
+    return;
+  }
+
+  form = afElement('div',undefined,'af-new-comment');
+
+  const input = afElement('textarea');
+  input.placeholder = 'Write a comment...';
+  input.maxLength = 2000;
+
+  const send = afButton('Send Comment','af-primary',async () => {
+    await afCreateComment(postId,input.value,null);
+  });
+
+  form.append(input,send);
+  card.appendChild(form);
+  input.focus();
+}
+
+async function afCreateComment(postId,content,parentId) {
+  try {
+    const user = await afUser();
+
+    if (!user) {
+      afMessage('Please sign in to comment.');
+      return;
+    }
+
+    content = content.trim();
+
+    if (!content) {
+      afMessage('Write a comment first.');
+      return;
+    }
+
+    const {error} = await avyraDB
+      .from('post_comments')
+      .insert({
+        post_id:postId,
+        user_id:user.id,
+        parent_id:parentId,
+        content
+      });
+
+    if (error) throw error;
+
+    afMessage('Comment published!');
+    await afLoadPosts();
+
+  } catch(error) {
+    afMessage('Comment error: ' + error.message);
+  }
+}
+
+async function afLoadComments(postId,area,currentUser) {
+  const {data:comments,error} = await avyraDB
+    .from('post_comments')
+    .select('*')
+    .eq('post_id',postId)
+    .order('created_at',{ascending:true});
+
+  if (error) throw error;
+
+  const ids = [...new Set(comments.map(c => c.user_id))];
+
+  let profiles = [];
+
+  if (ids.length) {
+    const result = await avyraDB
+      .from('profiles')
+      .select('id,username,display_name')
+      .in('id',ids);
+
+    if (result.error) throw result.error;
+    profiles = result.data;
+  }
+
+  const profileMap = new Map(profiles.map(p => [p.id,p]));
+
+  area.replaceChildren();
+
+  const topLevel = comments.filter(c => !c.parent_id);
+
+  for (const comment of topLevel) {
+    afRenderComment(comment,comments,profileMap,currentUser,area);
+  }
+}
+
+function afRenderComment(comment,all,profiles,currentUser,container) {
+  const profile = profiles.get(comment.user_id);
+  const box = afElement('div',undefined,
+    comment.parent_id ? 'af-comment af-reply' : 'af-comment'
+  );
+
+  const author = afElement(
+    'b',
+    profile?.display_name || profile?.username || 'AVYRA User',
+    'af-author'
+  );
+
+  const body = afElement('p',comment.content);
+  body.style.whiteSpace = 'pre-wrap';
+
+  const date = afElement(
+    'div',
+    new Date(comment.created_at).toLocaleString(),
+    'af-muted'
+  );
+
+  box.append(author,body,date);
+
+  const actions = afElement('div','');
+
+  if (currentUser) {
+    actions.appendChild(
+      afButton('Reply','af-primary',() => {
+        const old = box.querySelector('.af-reply-form');
+        if (old) {
+          old.remove();
+          return;
+        }
+
+        const form = afElement('div',undefined,'af-reply-form');
+        const input = afElement('textarea');
+        input.placeholder = 'Write a reply...';
+        input.maxLength = 2000;
+
+        form.append(
+          input,
+          afButton('Send Reply','af-primary',() =>
+            afCreateComment(comment.post_id,input.value,comment.id)
+          )
+        );
+
+        box.appendChild(form);
+        input.focus();
+      })
+    );
+  }
+
+  if (currentUser && currentUser.id === comment.user_id) {
+    actions.appendChild(
+      afButton('Edit','af-primary',async () => {
+        const updated = prompt('Edit your comment:',comment.content);
+        if (updated === null) return;
+
+        const text = updated.trim();
+        if (!text) return;
+
+        const {error} = await avyraDB
+          .from('post_comments')
+          .update({content:text,updated_at:new Date().toISOString()})
+          .eq('id',comment.id)
+          .eq('user_id',currentUser.id);
+
+        if (error) {
+          afMessage('Edit error: ' + error.message);
+        } else {
+          await afLoadPosts();
+        }
+      })
+    );
+
+    actions.appendChild(
+      afButton('Delete','af-like',async () => {
+        if (!confirm('Delete this comment and its replies?')) return;
+
+        const {error} = await avyraDB
+          .from('post_comments')
+          .delete()
+          .eq('id',comment.id)
+          .eq('user_id',currentUser.id);
+
+        if (error) {
+          afMessage('Delete error: ' + error.message);
+        } else {
+          await afLoadPosts();
+        }
+      })
+    );
+  }
+
+  box.appendChild(actions);
+  container.appendChild(box);
+
+  const replies = all.filter(c => c.parent_id === comment.id);
+
+  for (const reply of replies) {
+    afRenderComment(reply,all,profiles,currentUser,container);
+  }
+}
+
+document.addEventListener('DOMContentLoaded',() => {
+  if (document.getElementById('avyra-cloud-feed')) {
+    afLoadPosts();
+  }
+});
+</script>
 </body>
 </html>
